@@ -20,8 +20,14 @@ public partial class NetPeer
 		public int ReceivedChunkCount => Chunks.Count;
 		// Starlight-end
 
-		public ReceivedFragmentGroup(int totalBytes, int totalBits, int chunkByteSize, int totalNumChunks, double lastReceived) // Starlight-edit
+		/// <summary>
+		/// Whether the group's fragments were sent reliably.
+		/// </summary>
+		public bool Reliable { get; }
+
+		public ReceivedFragmentGroup(int totalBytes, int totalBits, int chunkByteSize, int totalNumChunks, double lastReceived, bool reliable) // Starlight-edit
 		{
+			Reliable = reliable;
 			TotalBytes = totalBytes;
 			TotalBits = totalBits;
 			ChunkByteSize = chunkByteSize;

@@ -149,6 +149,7 @@ namespace Lidgren.Network
 			// Starlight-end
 			double now = NetTime.Now;
 			ExpireFragmentGroups(connection, now); // Starlight-edit
+			bool reliable = im.DeliveryMethod >= NetDeliveryMethod.ReliableUnordered;
 
 			// Starlight start: memory is accounted per received chunk, not per claimed group size,
 			// so holding reassembly memory requires actually sending that much data
@@ -164,6 +165,14 @@ namespace Lidgren.Network
 
 			if (!groups.TryGetValue(group, out var info))
 			{
+				// A lost unreliable fragment is never resent so its group would otherwise sit here until it expires.
+				// On a lossy connection that fills the group limit and drops every later fragmented message.
+				if (!reliable)
+				{
+					EvictOldestUnreliableFragmentGroups(connection, // Starlight-edit
+						NetConstants.MaximumConcurrentUnreliableFragmentGroups - 1);
+				}
+
 				// single fragment groups can't accumulate unbounded buffers
 				if (groups.Count >= NetConstants.MaximumConcurrentFragmentGroups)
 				{
@@ -187,7 +196,8 @@ namespace Lidgren.Network
 					totalBits,
 					chunkByteSize,
 					totalNumChunks,
-					now);
+					now,
+					reliable);
 				groups[group] = info;
 			}
 			// The computed offset/copy and received chunk set depend on this
@@ -195,7 +205,8 @@ namespace Lidgren.Network
 			else if (info.TotalBytes != totalBytes
 				|| info.TotalBits != totalBits
 				|| info.ChunkByteSize != chunkByteSize
-				|| info.TotalNumChunks != totalNumChunks)
+				|| info.TotalNumChunks != totalNumChunks
+				|| info.Reliable != reliable)
 			{
 				LogRateLimitedWarning(NetLogRateLimitTarget.MalformedFragment, im.SenderEndPoint, $"Dropping inconsistent fragment for group {group} from {im.SenderEndPoint}");
 				Recycle(im);
@@ -266,6 +277,40 @@ namespace Lidgren.Network
 
 				groups.Remove(pair.Key);
 				ReleaseFragmentGroup(connection, pair.Value);
+			}
+		}
+
+		/// <summary>
+		/// Dumps any unreliable received fragments above the keep cap.
+		/// </summary>
+		private void EvictOldestUnreliableFragmentGroups(NetConnection connection, int keep) // Starlight-edit
+		{
+			var groups = connection.m_receivedFragmentGroups; // Starlight-edit
+			while (true)
+			{
+				int count = 0;
+				int oldestKey = 0;
+				ReceivedFragmentGroup? oldest = null;
+				foreach (var pair in groups)
+				{
+					if (pair.Value.Reliable)
+						continue;
+
+					count++;
+					if (oldest == null || pair.Value.LastReceived < oldest.LastReceived)
+					{
+						oldest = pair.Value;
+						oldestKey = pair.Key;
+					}
+				}
+
+				if (count <= keep || oldest == null)
+					return;
+
+				// Starlight-start
+				groups.Remove(oldestKey);
+				ReleaseFragmentGroup(connection, oldest);
+				// Starlight-end
 			}
 		}
 
