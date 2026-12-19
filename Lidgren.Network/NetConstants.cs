@@ -33,7 +33,7 @@ namespace Lidgren.Network
 
 		internal const int HeaderByteSize = 5;
 
-		internal const int UnreliableWindowSize = 128;
+		internal const int UnreliableWindowSize = 512; // Starlight-edit: max for 1024 sequence numbers, fragmented game states overflowed 128
 		internal const int ReliableOrderedWindowSize = 64;
 		internal const int ReliableSequencedWindowSize = 64;
 		internal const int DefaultWindowSize = 64;
