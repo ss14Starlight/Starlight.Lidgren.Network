@@ -33,6 +33,11 @@ namespace Lidgren.Network
 
 		internal const int HeaderByteSize = 5;
 
+		/// <summary>
+		/// Unacked unreliable messages allowed in flight per channel. Every fragment counts as one message, so this also
+		/// caps the size of a single unreliable message. Must stay below <see cref="NumSequenceNumbers"/> / 2 so acks can
+		/// be related to the window start.
+		/// </summary>
 		internal const int UnreliableWindowSize = 512; // Starlight-edit: max for 1024 sequence numbers, fragmented game states overflowed 128
 		internal const int ReliableOrderedWindowSize = 64;
 		internal const int ReliableSequencedWindowSize = 64;
