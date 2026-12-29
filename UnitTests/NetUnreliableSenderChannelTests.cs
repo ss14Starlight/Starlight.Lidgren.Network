@@ -122,6 +122,75 @@ public sealed class NetUnreliableSenderChannelTests
 		});
 	}
 
+	// Starlight-start
+	[TestCase(NetConstants.UnreliableWindowSize, 1)]
+	[TestCase(NetConstants.UnreliableWindowSize - 10, 30)]
+	public void StalledWindowRecoversWithoutAcks(int inFlight, int count)
+	{
+		var (_, channel) = CreateFullChannel();
+		SetField(channel, "m_sendStart", inFlight);
+
+		Assert.That(channel.HasRoomFor(count), Is.False);
+		channel.SendQueuedMessages(100);
+		channel.SendQueuedMessages(100 + NetUnreliableSenderChannel.StallTimeout - 0.1);
+		Assert.That(channel.HasRoomFor(count), Is.False, "Window was reset too early.");
+
+		channel.SendQueuedMessages(100 + NetUnreliableSenderChannel.StallTimeout + 0.1);
+		Assert.That(channel.GetAllowedSends(), Is.EqualTo(NetConstants.UnreliableWindowSize));
+	}
+
+	[Test]
+	public void AckRestartsStallTimeout()
+	{
+		var (_, channel) = CreateFullChannel();
+
+		Assert.That(channel.HasRoomFor(10), Is.False);
+		channel.SendQueuedMessages(100);
+		channel.ReceiveAcknowledge(101, 0);
+
+		Assert.That(channel.HasRoomFor(10), Is.False);
+		channel.SendQueuedMessages(101);
+		channel.SendQueuedMessages(102.5);
+		Assert.That(channel.GetAllowedSends(), Is.EqualTo(1));
+	}
+
+	[Test]
+	public void DropOnFullWindowRequestsFlush()
+	{
+		var (peer, channel) = CreateFullChannel();
+
+		peer.m_needFlushSendQueue = false;
+		Assert.That(channel.HasRoomFor(1), Is.False);
+		Assert.That(peer.m_needFlushSendQueue);
+
+		peer.m_needFlushSendQueue = false;
+		Assert.That(channel.Enqueue(CreateMessage(peer, 10)), Is.EqualTo(NetSendResult.Dropped));
+		Assert.That(peer.m_needFlushSendQueue);
+	}
+
+	[TestCase(1000, 0, 0)]
+	[TestCase(1000, 0, 1000)]
+	[TestCase(1000, 10, 20)]
+	public void AckForMessageNotInFlightIsIgnored(int windowStart, int inFlight, int ack)
+	{
+		var (_, channel) = CreateFullChannel();
+		SetField(channel, "m_windowStart", windowStart);
+		SetField(channel, "m_sendStart", (windowStart + inFlight) % NetConstants.NumSequenceNumbers);
+
+		channel.ReceiveAcknowledge(100, ack);
+
+		Assert.That(channel.GetAllowedSends(), Is.EqualTo(NetConstants.UnreliableWindowSize - inFlight));
+	}
+
+	private static (NetPeer Peer, NetUnreliableSenderChannel Channel) CreateFullChannel()
+	{
+		var (peer, connection) = CreateConnectedPeer(NetUnreliableSizeBehaviour.NormalFragmentation);
+		var channel = new NetUnreliableSenderChannel(connection, NetConstants.UnreliableWindowSize, NetDeliveryMethod.Unreliable);
+		SetField(channel, "m_sendStart", NetConstants.UnreliableWindowSize);
+		return (peer, channel);
+	}
+	// Starlight-end
+
 	private static void SetField(NetUnreliableSenderChannel channel, string name, int value)
 	{
 		var field = typeof(NetUnreliableSenderChannel).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);

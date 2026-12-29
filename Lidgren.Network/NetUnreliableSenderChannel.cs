@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 
 namespace Lidgren.Network
@@ -6,7 +6,7 @@ namespace Lidgren.Network
 	/// <summary>
 	/// Sender part of Selective repeat ARQ for a particular NetChannel
 	/// </summary>
-	internal sealed class NetUnreliableSenderChannel : NetSenderChannelBase
+	internal sealed partial class NetUnreliableSenderChannel : NetSenderChannelBase // Starlight-edit
 	{
 		private readonly NetConnection m_connection;
 		private int m_windowStart;
@@ -47,7 +47,13 @@ namespace Lidgren.Network
 		/// </summary>
 		internal bool HasRoomFor(int count)
 		{
-			return m_queuedSends.Count + count <= GetAllowedSends();
+			// Starlight-start
+			if (m_queuedSends.Count + count <= GetAllowedSends())
+				return true;
+
+			MarkBlocked();
+			return false;
+			// Starlight-end
 		}
 
 		internal override void Reset()
@@ -56,6 +62,7 @@ namespace Lidgren.Network
 			m_queuedSends.Clear();
 			m_windowStart = 0;
 			m_sendStart = 0;
+			ClearBlocked(); // Starlight-edit
 		}
 
 		internal override NetSendResult Enqueue(NetOutgoingMessage message)
@@ -67,6 +74,10 @@ namespace Lidgren.Network
 				 m_connection.m_peerConfiguration.UnreliableSizeBehaviour == NetUnreliableSizeBehaviour.DropAboveMTU))
 			{
 				// drop message
+				// Starlight-start
+				if (queueLen > left)
+					MarkBlocked();
+				// Starlight-end
 				m_connection.m_statistics.MessageDropped();
 				return NetSendResult.Dropped;
 			}
@@ -89,6 +100,7 @@ namespace Lidgren.Network
 		// call this regularely
 		internal override void SendQueuedMessages(double now)
 		{
+			ResetStalledWindow(now); // Starlight-edit
 			int num = GetAllowedSends();
 			if (num < 1)
 				return;
@@ -136,6 +148,13 @@ namespace Lidgren.Network
 				//m_connection.m_peer.LogDebug("Received late/dupe ack for #" + seqNr);
 				return; // late/duplicate ack
 			}
+
+			// Starlight-start
+			if (relate >= InFlight)
+				return;
+
+			ClearBlocked();
+			// Starlight-end
 
 			if (relate == 0)
 			{
