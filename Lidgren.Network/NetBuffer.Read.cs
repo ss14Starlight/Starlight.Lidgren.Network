@@ -615,7 +615,7 @@ namespace Lidgren.Network
 				return true;
 			}
 
-			if (m_bitLength - m_readPosition < (byteLen * 8))
+			if (m_bitLength - m_readPosition < (long)byteLen * 8) // Starlight-edit
 			{
 				result = string.Empty;
 				return false;
