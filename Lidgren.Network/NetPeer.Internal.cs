@@ -808,7 +808,7 @@ namespace Lidgren.Network
 					}
 
 					// limit concurrent connections, probably bad actors
-					var ip = senderEndPoint.Address;
+					var ip = NetUtility.GetRateLimitAddress(senderEndPoint.Address); // Starlight-edit
 					var conCount = m_ipConnectionCounts.GetValueOrDefault(ip);
 					if (conCount >= m_configuration.MaximumIpConnections)
 					{
@@ -883,7 +883,7 @@ namespace Lidgren.Network
 		{
 			lock (m_ipConnectionCounts)
 			{
-				var ip = endPoint.Address;
+				var ip = NetUtility.GetRateLimitAddress(endPoint.Address); // Starlight-edit
 				if (m_ipConnectionCounts.TryGetValue(ip, out var count))
 				{
 					if (count == 1)
