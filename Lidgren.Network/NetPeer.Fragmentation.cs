@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Collections.Generic;
 
@@ -298,14 +298,24 @@ namespace Lidgren.Network
 				return;
 
 			double oldestAllowed = now - m_configuration.m_fragmentGroupTimeout;
-			foreach (var pair in new List<KeyValuePair<int, ReceivedFragmentGroup>>(groups))
+			// Starlight-start
+			List<int>? expired = null;
+			foreach (var pair in groups)
 			{
-				if (pair.Value.LastReceived >= oldestAllowed)
-					continue;
-
-				groups.Remove(pair.Key);
-				ReleaseFragmentGroup(connection, pair.Value);
+				if (pair.Value.LastReceived < oldestAllowed)
+					(expired ??= new List<int>()).Add(pair.Key);
 			}
+
+			if (expired == null)
+				return;
+
+			foreach (int key in expired)
+			{
+				var group = groups[key];
+				groups.Remove(key);
+				ReleaseFragmentGroup(connection, group);
+			}
+			// Starlight-end
 		}
 
 		/// <summary>
