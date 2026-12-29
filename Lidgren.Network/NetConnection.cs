@@ -463,7 +463,7 @@ namespace Lidgren.Network
 				case NetMessageType.Acknowledge:
 					if (payloadLength % 3 != 0)
 					{
-						m_peer.LogWarning("Received malformed acknowledge payload");
+						m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.MalformedPacket, m_remoteEndPoint, "Received malformed acknowledge payload"); // Starlight-edit
 						break;
 					}
 
@@ -475,13 +475,13 @@ namespace Lidgren.Network
 
 						if (acktp <= NetMessageType.Unconnected || acktp >= NetMessageType.Unused1)
 						{
-							m_peer.LogWarning("Received malformed acknowledge for message type " + acktp);
+							m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.MalformedPacket, m_remoteEndPoint, "Received malformed acknowledge for message type " + acktp); // Starlight-edit
 							break;
 						}
 
 						if (seqNr >= NetConstants.NumSequenceNumbers)
 						{
-							m_peer.LogWarning("Received malformed acknowledge with sequence number " + seqNr);
+							m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.MalformedPacket, m_remoteEndPoint, "Received malformed acknowledge with sequence number " + seqNr); // Starlight-edit
 							break;
 						}
 
@@ -510,7 +510,7 @@ namespace Lidgren.Network
 					}
 					if (payloadLength != 4)
 					{
-						m_peer.LogWarning("Received malformed ExpandMTUSuccess payload");
+						m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.MalformedPacket, m_remoteEndPoint, "Received malformed ExpandMTUSuccess payload"); // Starlight-edit
 						break;
 					}
 					NetIncomingMessage emsg = m_peer.SetupReadHelperMessage(ptr, payloadLength);
@@ -522,7 +522,7 @@ namespace Lidgren.Network
 					m_peer.HandleNatIntroduction(ptr, payloadLength);
 					break;
 				default:
-					m_peer.LogWarning($"Connection received unhandled library message: {tp}");
+					m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.UnhandledLibraryMessage, m_remoteEndPoint, $"Connection received unhandled library message: {tp}"); // Starlight-edit
 					break;
 			}
 		}

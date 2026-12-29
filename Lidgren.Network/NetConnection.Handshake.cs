@@ -342,7 +342,7 @@ namespace Lidgren.Network
 					}
 					if (m_status == NetConnectionStatus.RespondedAwaitingApproval)
 					{
-						m_peer.LogWarning("Ignoring multiple Connect() most likely due to a delayed Approval");
+						m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.MalformedPacket, m_remoteEndPoint, "Ignoring multiple Connect() most likely due to a delayed Approval"); // Starlight-edit
 						return;
 					}
 					if (m_status == NetConnectionStatus.RespondedConnect)
@@ -488,7 +488,7 @@ namespace Lidgren.Network
 			{
 				// whatever; we failed
 				ExecuteDisconnect("Handshake data validation failed", true);
-				m_peer.LogWarning($"ReadRemoteHandshakeData failed: {ex.Message}");
+				m_peer.LogRateLimitedWarning(NetLogRateLimitTarget.MalformedPacket, m_remoteEndPoint, $"ReadRemoteHandshakeData failed: {ex.Message}"); // Starlight-edit
 				return false;
 			}
 			return true;
