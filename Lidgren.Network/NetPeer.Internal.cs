@@ -405,7 +405,6 @@ namespace Lidgren.Network
 				}
 
 				// decay rapid connection times so you can rejoin reasonably
-				// leaving at 0 instead of removing since even if you had a botnet with 100k ips, it would only be a few hundred KB of ram.
 				if (now > m_nextLimitDecay)
 				{
 					m_nextLimitDecay = now + m_configuration.RapidConnectionWindow;
@@ -413,8 +412,12 @@ namespace Lidgren.Network
 					foreach (var ip in new List<NetAddress>(m_ipConnectionTimes.Keys))
 					{
 						var times = m_ipConnectionTimes[ip];
-						if (times > 0)
-							m_ipConnectionTimes[ip] = times > decay ? times - decay : 0;
+						// Starlight-start
+						if (times > decay)
+							m_ipConnectionTimes[ip] = times - decay;
+						else
+							m_ipConnectionTimes.Remove(ip);
+						// Starlight-end
 					}
 				}
 			}
